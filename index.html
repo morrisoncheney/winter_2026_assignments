@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assignments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.9.2/confetti.browser.min.js"></script>
+<style>
+  /* ── CHANGE YOUR PIN HERE ── */
+  :root {
+    --pin: "6767"; /* <-- change this to whatever 4-digit PIN you want */
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #e8e8e8;
+    --muted: #666;
+    --done: #3a3a3a;
+    --done-text: #444;
+    --accent: #f0e68c;
+    --cs291: #a78bfa;
+    --math290: #67e8f9;
+    --cs240: #6ee7b7;
+    --rel275: #fca5a5;
+    --wrtg316: #fdba74;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    min-height: 100vh;
+  }
+
+  /* ── PIN SCREEN ── */
+  #pin-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 24px; z-index: 100;
+  }
+  #pin-screen h1 {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; letter-spacing: 0.15em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .pin-dots {
+    display: flex; gap: 14px;
+  }
+  .pin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+  .pin-dot.error { background: #ef4444; border-color: #ef4444; }
+  .pin-pad {
+    display: grid; grid-template-columns: repeat(3, 64px);
+    gap: 10px;
+  }
+  .pin-btn {
+    height: 54px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 18px; font-weight: 500;
+    cursor: pointer;
+    transition: background 0.1s, transform 0.08s;
+  }
+  .pin-btn:hover { background: #222; }
+  .pin-btn:active { transform: scale(0.93); }
+  .pin-btn.del { font-size: 13px; color: var(--muted); }
+  .pin-error-msg {
+    font-size: 12px; color: #ef4444;
+    font-family: 'DM Mono', monospace;
+    opacity: 0; transition: opacity 0.2s;
+    height: 16px;
+  }
+  .pin-error-msg.show { opacity: 1; }
+
+  /* ── MAIN APP ── */
+  #app { display: none; max-width: 680px; margin: 0 auto; padding: 40px 20px 80px; }
+
+  header {
+    display: flex; align-items: baseline;
+    justify-content: space-between; flex-wrap: wrap;
+    gap: 12px; margin-bottom: 32px;
+  }
+  header h1 {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; letter-spacing: 0.12em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .header-actions { display: flex; gap: 8px; }
+  .subtle-btn {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 10px; cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .subtle-btn:hover { color: var(--text); border-color: #444; }
+
+  .progress-row {
+    display: flex; align-items: center;
+    gap: 12px; margin-bottom: 32px;
+  }
+  .progress-track {
+    flex: 1; height: 3px;
+    background: var(--border); border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 99px; transition: width 0.4s ease;
+  }
+  .progress-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px; color: var(--muted); white-space: nowrap;
+  }
+
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px;
+  }
+  .f-btn {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    padding: 4px 11px; border-radius: 99px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .f-btn:hover { color: var(--text); }
+  .f-btn.active { border-color: var(--accent); color: var(--accent); }
+
+  .date-group { margin-bottom: 28px; }
+  .date-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 8px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+
+  .item {
+    display: flex; align-items: flex-start;
+    gap: 12px; padding: 9px 10px;
+    border-radius: 8px; cursor: pointer;
+    transition: background 0.1s;
+    user-select: none;
+  }
+  .item:hover { background: var(--surface); }
+  .item.checked .item-title { color: var(--done-text); text-decoration: line-through; }
+  .item.checked .badge, .item.checked .item-type { opacity: 0.35; }
+
+  .cb {
+    width: 17px; height: 17px; flex-shrink: 0;
+    border-radius: 5px; border: 1.5px solid #3a3a3a;
+    margin-top: 1px; display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, border-color 0.15s, transform 0.12s;
+  }
+  .cb.on { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+  .cb.on::after {
+    content: '';
+    width: 9px; height: 5px;
+    border-left: 2px solid #111; border-bottom: 2px solid #111;
+    transform: rotate(-45deg) translate(1px, -1px);
+    display: block;
+  }
+
+  .item-body { flex: 1; min-width: 0; }
+  .item-title { font-size: 14px; line-height: 1.4; color: var(--text); }
+  .item-meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; flex-wrap: wrap; }
+
+  .badge {
+    font-size: 10px; font-family: 'DM Mono', monospace;
+    padding: 1px 7px; border-radius: 99px;
+    border: 1px solid; font-weight: 500;
+  }
+  .b-cs291  { color: var(--cs291);  border-color: var(--cs291);  }
+  .b-math290{ color: var(--math290);border-color: var(--math290);}
+  .b-cs240  { color: var(--cs240);  border-color: var(--cs240);  }
+  .b-rel275 { color: var(--rel275); border-color: var(--rel275); }
+  .b-wrtg316{ color: var(--wrtg316);border-color: var(--wrtg316);}
+
+  .item-type { font-size: 11px; color: var(--muted); }
+  .extra-tag {
+    font-size: 10px; padding: 1px 6px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; }
+
+  /* import file input hidden */
+  #import-input { display: none; }
+</style>
+</head>
+<body>
+
+<!-- PIN SCREEN -->
+<div id="pin-screen">
+  <h1>Enter PIN</h1>
+  <div class="pin-dots" id="dots">
+    <div class="pin-dot" id="d0"></div>
+    <div class="pin-dot" id="d1"></div>
+    <div class="pin-dot" id="d2"></div>
+    <div class="pin-dot" id="d3"></div>
+  </div>
+  <div class="pin-pad">
+    <button class="pin-btn" onclick="pinKey('1')">1</button>
+    <button class="pin-btn" onclick="pinKey('2')">2</button>
+    <button class="pin-btn" onclick="pinKey('3')">3</button>
+    <button class="pin-btn" onclick="pinKey('4')">4</button>
+    <button class="pin-btn" onclick="pinKey('5')">5</button>
+    <button class="pin-btn" onclick="pinKey('6')">6</button>
+    <button class="pin-btn" onclick="pinKey('7')">7</button>
+    <button class="pin-btn" onclick="pinKey('8')">8</button>
+    <button class="pin-btn" onclick="pinKey('9')">9</button>
+    <button class="pin-btn del" onclick="pinDel()">⌫</button>
+    <button class="pin-btn" onclick="pinKey('0')">0</button>
+    <button class="pin-btn del" onclick="pinClear()">✕</button>
+  </div>
+  <div class="pin-error-msg" id="pin-err">Incorrect PIN</div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <header>
+    <h1>Assignments</h1>
+    <div class="header-actions">
+      <button class="subtle-btn" onclick="exportData()">export</button>
+      <button class="subtle-btn" onclick="document.getElementById('import-input').click()">import</button>
+      <input type="file" id="import-input" accept=".json" onchange="importData(event)">
+    </div>
+  </header>
+
+  <div class="progress-row">
+    <div class="progress-track"><div class="progress-fill" id="prog"></div></div>
+    <span class="progress-count" id="prog-label">— / —</span>
+  </div>
+
+  <div class="filters" id="filters">
+    <button class="f-btn active" data-f="all">All</button>
+    <button class="f-btn" data-f="remaining">Remaining</button>
+    <button class="f-btn" data-f="CS 291">CS 291</button>
+    <button class="f-btn" data-f="MATH 290">MATH 290</button>
+    <button class="f-btn" data-f="CS 240">CS 240</button>
+    <button class="f-btn" data-f="REL 275A">REL 275A</button>
+    <button class="f-btn" data-f="WRTG 316">WRTG 316</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+// ── PIN LOGIC ──────────────────────────────────────────
+// To change your PIN: edit the value below (keep it in quotes)
+const CORRECT_PIN = "6767";
+
+const SESSION_KEY = "hw_unlocked";
+const STORAGE_KEY = "hw_checked_v1";
+
+let pinBuffer = "";
+
+function pinKey(d) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += d;
+  updateDots();
+  if (pinBuffer.length === 4) checkPin();
+}
+
+function pinDel() { pinBuffer = pinBuffer.slice(0,-1); updateDots(); }
+function pinClear() { pinBuffer = ""; updateDots(); }
+
+function updateDots(state) {
+  for (let i=0;i<4;i++) {
+    const dot = document.getElementById("d"+i);
+    dot.className = "pin-dot";
+    if (state === "error") dot.classList.add("error");
+    else if (i < pinBuffer.length) dot.classList.add("filled");
+  }
+}
+
+function checkPin() {
+  if (pinBuffer === CORRECT_PIN) {
+    sessionStorage.setItem(SESSION_KEY, "1");
+    document.getElementById("pin-screen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    render();
+  } else {
+    updateDots("error");
+    document.getElementById("pin-err").classList.add("show");
+    setTimeout(() => {
+      pinBuffer = "";
+      updateDots();
+      document.getElementById("pin-err").classList.remove("show");
+    }, 900);
+  }
+}
+
+// Also support keyboard
+document.addEventListener("keydown", e => {
+  if (document.getElementById("pin-screen").style.display === "none") return;
+  if (/^[0-9]$/.test(e.key)) pinKey(e.key);
+  if (e.key === "Backspace") pinDel();
+  if (e.key === "Escape") pinClear();
+});
+
+// Skip pin if already unlocked this session
+if (sessionStorage.getItem(SESSION_KEY)) {
+  document.getElementById("pin-screen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+}
+
+// ── DATA ───────────────────────────────────────────────
+const ASSIGNMENTS = [
+  {id:1,  title:"Resume Practice",                          course:"CS 291",   type:"Homework",        due:"Mar 13", ts:20250313, extra:false},
+  {id:2,  title:"HW31: Uncountability",                     course:"MATH 290", type:"Homework",        due:"Mar 30", ts:20250330, extra:false},
+  {id:3,  title:"Oral Presentation",                        course:"WRTG 316", type:"Lab Report",      due:"Apr 1",  ts:20250401, extra:false},
+  {id:4,  title:"Section 33: Schröder–Bernstein",           course:"MATH 290", type:"Reading",         due:"Apr 1",  ts:20250401, extra:false},
+  {id:5,  title:"HW32: Injections",                         course:"MATH 290", type:"Homework",        due:"Apr 1",  ts:20250401, extra:false},
+  {id:6,  title:"Lab Report Final Draft",                   course:"WRTG 316", type:"Lab Report",      due:"Apr 3",  ts:20250403, extra:false},
+  {id:7,  title:"Lab Report Reflection",                    course:"WRTG 316", type:"Lab Report",      due:"Apr 3",  ts:20250403, extra:false},
+  {id:8,  title:"Group Work Evaluation",                    course:"WRTG 316", type:"Lab Report",      due:"Apr 3",  ts:20250403, extra:false},
+  {id:9,  title:"Grammar and Style Assignment 11",          course:"WRTG 316", type:"Grammar & Style", due:"Apr 3",  ts:20250403, extra:false},
+  {id:10, title:"Section 34: Sequences",                    course:"MATH 290", type:"Reading",         due:"Apr 3",  ts:20250403, extra:false},
+  {id:11, title:"HW33: Schröder–Bernstein",                 course:"MATH 290", type:"Homework",        due:"Apr 3",  ts:20250403, extra:false},
+  {id:12, title:"Catch up and review",                      course:"MATH 290", type:"Reading",         due:"Apr 6",  ts:20250406, extra:false},
+  {id:13, title:"HW34: Sequences",                          course:"MATH 290", type:"Homework",        due:"Apr 6",  ts:20250406, extra:false},
+  {id:14, title:"Section 35: Series",                       course:"MATH 290", type:"Reading",         due:"Apr 8",  ts:20250408, extra:false},
+  {id:15, title:"Phase 6",                                  course:"CS 240",   type:"Project",         due:"Apr 9",  ts:20250409, extra:false},
+  {id:16, title:"Quiz 6",                                   course:"MATH 290", type:"Quiz",            due:"Apr 9",  ts:20250409, extra:false},
+  {id:17, title:"Grammar and Style Assignment 12",          course:"WRTG 316", type:"Grammar & Style", due:"Apr 10", ts:20250410, extra:false},
+  {id:18, title:"Section 36: Limits of functions",          course:"MATH 290", type:"Reading",         due:"Apr 10", ts:20250410, extra:false},
+  {id:19, title:"HW35: Series",                             course:"MATH 290", type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:20, title:"Attendance Tracking",                      course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:21, title:"Mock Interview",                           course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:22, title:"Networking Advice",                        course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:23, title:"Personal Project",                         course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:24, title:"Personal Website",                         course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:25, title:"Reading Essay",                            course:"CS 291",   type:"Homework",        due:"Apr 10", ts:20250410, extra:false},
+  {id:26, title:"Self-Evaluation of General Conference",    course:"REL 275A", type:"Assignment",      due:"Apr 11", ts:20250411, extra:false},
+  {id:27, title:"Study Journal",                            course:"REL 275A", type:"Assignment",      due:"Apr 11", ts:20250411, extra:false},
+  {id:28, title:"Section 37: Continuity",                   course:"MATH 290", type:"Reading",         due:"Apr 13", ts:20250413, extra:false},
+  {id:29, title:"HW36: Limits of functions",                course:"MATH 290", type:"Homework",        due:"Apr 13", ts:20250413, extra:false},
+  {id:30, title:"Instructions Assignment Video EC",         course:"WRTG 316", type:"Extra Credit",    due:"Apr 15", ts:20250415, extra:true},
+  {id:31, title:"Devotional Attendance Extra Credit",       course:"WRTG 316", type:"Extra Credit",    due:"Apr 15", ts:20250415, extra:true},
+  {id:32, title:"Grammar and Style Assignment 13",          course:"WRTG 316", type:"Grammar & Style", due:"Apr 15", ts:20250415, extra:false},
+  {id:33, title:"Course recap",                             course:"MATH 290", type:"Reading",         due:"Apr 15", ts:20250415, extra:false},
+  {id:34, title:"HW37: Continuity",                         course:"MATH 290", type:"Homework",        due:"Apr 15", ts:20250415, extra:false},
+  {id:35, title:"CS 240 Final Exam",                        course:"CS 240",   type:"Final Exam",      due:"Apr 16", ts:20250416, extra:false},
+  {id:36, title:"Self-evaluation of scripture reading",     course:"REL 275A", type:"Assignment",      due:"Apr 16", ts:20250416, extra:false},
+  {id:37, title:"Course evaluation",                        course:"REL 275A", type:"Assignment",      due:"Apr 16", ts:20250416, extra:false},
+  {id:38, title:"Resume",                                   course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:39, title:"Cover Letter",                             course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:40, title:"Thank You Letter",                         course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:41, title:"Informational Interview Memo",             course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:42, title:"Personal Statement",                       course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:43, title:"Target Job Ad",                            course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:44, title:"Career Portfolio Reflection",              course:"WRTG 316", type:"Career Portfolio", due:"Apr 17", ts:20250417, extra:false},
+  {id:45, title:"WRTG 316 Final Exam",                      course:"WRTG 316", type:"Final Exam",      due:"Apr 17", ts:20250417, extra:false},
+  {id:46, title:"MATH 290 Final Exam",                      course:"MATH 290", type:"Final Exam",      due:"Apr 22", ts:20250422, extra:false},
+  {id:47, title:"REL 275A Final",                           course:"REL 275A", type:"Final Exam",      due:"Apr 22", ts:20250422, extra:false},
+];
+
+const BADGE = {
+  "CS 291":  "b-cs291",
+  "MATH 290":"b-math290",
+  "CS 240":  "b-cs240",
+  "REL 275A":"b-rel275",
+  "WRTG 316":"b-wrtg316",
+};
+
+
+
+let checked = {};
+let activeFilter = "all";
+
+function loadChecked() {
+  try { checked = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch(e) { checked = {}; }
+}
+
+function saveChecked() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checked)); } catch(e) {}
+}
+
+function toggle(id, el) {
+  const wasChecked = checked[id];
+  checked[id] = !wasChecked;
+  saveChecked();
+  render();
+
+  if (!wasChecked) {
+    try {
+      const rect = el.getBoundingClientRect();
+      const x = (rect.left + rect.width / 2) / window.innerWidth;
+      const y = (rect.top + rect.height / 2) / window.innerHeight;
+      if (typeof confetti === "function") {
+        confetti({ particleCount: 60, spread: 70, origin: {x, y},
+          colors: ["#f0e68c","#a78bfa","#67e8f9","#6ee7b7","#fca5a5","#fdba74"] });
+      }
+    } catch(e) {}
+  }
+}
+
+function render() {
+  const sorted = [...ASSIGNMENTS].sort((a,b) => a.ts - b.ts);
+  const visible = sorted.filter(a => {
+    if (activeFilter === "remaining") return !checked[a.id];
+    if (activeFilter !== "all") return a.course === activeFilter;
+    return true;
+  });
+
+  const total = ASSIGNMENTS.filter(a => !a.extra).length;
+  const done  = ASSIGNMENTS.filter(a => !a.extra && checked[a.id]).length;
+  const pct   = total ? Math.round(done / total * 100) : 0;
+  document.getElementById("prog").style.width = pct + "%";
+  document.getElementById("prog-label").textContent = done + " / " + total;
+
+  const groups = {};
+  visible.forEach(a => {
+    if (!groups[a.due]) groups[a.due] = [];
+    groups[a.due].push(a);
+  });
+
+  const list = document.getElementById("list");
+  if (!visible.length) {
+    list.innerHTML = '<div class="empty">Nothing to show here.</div>';
+    return;
+  }
+
+  list.innerHTML = Object.entries(groups).map(([date, items]) => {
+    const ts = items[0].ts;
+    return `
+      <div class="date-group">
+        <div class="date-label">${date}</div>
+        ${items.map(a => `
+          <div class="item ${checked[a.id] ? "checked" : ""}" onclick="toggle(${a.id}, this)">
+            <div class="cb ${checked[a.id] ? "on" : ""}"></div>
+            <div class="item-body">
+              <div class="item-title">${a.title}</div>
+              <div class="item-meta">
+                <span class="badge ${BADGE[a.course]}">${a.course}</span>
+                <span class="item-type">${a.type}</span>
+                ${a.extra ? '<span class="extra-tag">extra credit</span>' : ""}
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>`;
+  }).join("");
+}
+
+document.getElementById("filters").addEventListener("click", e => {
+  const btn = e.target.closest(".f-btn");
+  if (!btn) return;
+  activeFilter = btn.dataset.f;
+  document.querySelectorAll(".f-btn").forEach(b => b.classList.toggle("active", b.dataset.f === activeFilter));
+  render();
+});
+
+// ── EXPORT / IMPORT ────────────────────────────────────
+function exportData() {
+  const blob = new Blob([JSON.stringify(checked, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "assignments_progress.json";
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      checked = data;
+      saveChecked();
+      render();
+    } catch(err) { alert("Invalid file."); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+}
+
+// ── INIT ───────────────────────────────────────────────
+loadChecked();
+if (sessionStorage.getItem(SESSION_KEY)) render();
+</script>
+</body>
+</html>
